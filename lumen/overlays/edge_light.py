@@ -6,7 +6,7 @@ import random
 import sys
 import time
 
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QObject, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
@@ -15,25 +15,51 @@ from lumen.events import bus
 from lumen.models import DEFAULT_PALETTE
 
 
-class _EdgeWindow(QWidget):
-    def __init__(self, screen, manager):
+_SIDES = ("top", "bottom", "left", "right")
+_SPARK_REACH = 12.6  # the furthest a spark's light reaches from its middle
+
+
+class _EdgeStrip(QWidget):
+    """One side of one screen's border.
+
+    Four thin windows stand in for one the size of the screen. Windows redraws every pixel of a
+    see-through window on every frame, and a screen-sized one makes the mouse pointer drag.
+    """
+
+    def __init__(self, screen, side, manager):
         flags = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool |
                  Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowTransparentForInput |
                  Qt.WindowType.WindowDoesNotAcceptFocus)
         super().__init__(None, flags)
         self.manager = manager
+        self.side = side
+        self.area = screen.geometry()
+        self.part = QRect()  # this strip's piece of the screen, measured from the screen's corner
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setGeometry(screen.geometry())
+        self.place()
         rng = random.Random(screen.name())
         self.particles = [(rng.random(), rng.random(), rng.random()) for _ in range(50)]
+
+    def place(self):
+        width, height, deep = self.area.width(), self.area.height(), self.manager.reach()
+        part = {"top": QRect(0, 0, width, deep),
+                "bottom": QRect(0, height - deep, width, deep),
+                "left": QRect(0, deep, deep, height - 2 * deep),
+                "right": QRect(width - deep, deep, deep, height - 2 * deep)}[self.side]
+        if part != self.part:
+            self.part = part
+            self.setGeometry(part.translated(self.area.topLeft()))
 
     def paintEvent(self, event):
         m = self.manager
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
+        # Draw as if on the whole screen; only the part under this strip is kept.
+        p.translate(-self.part.x(), -self.part.y())
+        w, h = self.area.width(), self.area.height()
+        shown = QRectF(self.part)
         depth = max(2.0, m.thickness * (1 + m.energy * .3) + m.glow * .42)
         alpha = m.level * (.47 + .32 * m.energy)
         color = QColor(*m.palette.glow)
@@ -66,6 +92,8 @@ class _EdgeWindow(QWidget):
             else:
                 x, y = 2 + depth * .24, perimeter - d
             radius = 2.2 + 2 * speed
+            if not shown.intersects(QRectF(x - radius*3, y - radius*3, radius*6, radius*6)):
+                continue
             strength = m.level * (.3 + .45 * (.5 + .5 * math.sin(now*2 + phase*6.28)))
             spark = QColor(*m.palette.accent)
             spark.setAlphaF(min(1., strength))
@@ -106,6 +134,11 @@ class EdgeLightManager(QObject):
             app.screenRemoved.connect(self._screens_changed)
         self.apply_settings()
 
+    def reach(self) -> int:
+        """How far in from a screen's edge anything is ever drawn at these settings."""
+        depth = max(2.0, self.thickness * 1.3 + self.glow * .42)  # the loudest moment
+        return math.ceil(max(depth, 2 + depth * .24 + _SPARK_REACH)) + 1
+
     def _screens_changed(self, *_):
         self._rebuild()
 
@@ -116,10 +149,11 @@ class EdgeLightManager(QObject):
         self.windows = []
         if self.enabled:
             for screen in QGuiApplication.screens():
-                window = _EdgeWindow(screen, self)
-                self.windows.append(window)
-                if self.level > .01 or self.playing or self.always_on:
-                    window.show()
+                for side in _SIDES:
+                    window = _EdgeStrip(screen, side, self)
+                    self.windows.append(window)
+                    if self.level > .01 or self.playing or self.always_on:
+                        window.show()
 
     def apply_settings(self, *_):
         settings = get_settings()
@@ -131,6 +165,9 @@ class EdgeLightManager(QObject):
         self.enabled = enabled
         if changed:
             self._rebuild()
+        else:
+            for window in self.windows:
+                window.place()  # a thicker or brighter edge needs wider strips
         if self.enabled:
             self.timer.start()
         else:
