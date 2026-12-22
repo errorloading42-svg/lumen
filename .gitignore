@@ -1,0 +1,17 @@
+build/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+
+# never commit a sign-in
+settings.json
+spotify_token.json
+.env
+
+# local notes and helper scripts
+CONTRACT.md
+tools/*
+!tools/make_icon.py
+!tools/make_screenshots.py
