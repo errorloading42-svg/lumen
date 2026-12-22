@@ -13,7 +13,7 @@ Lumen sits on top of the Spotify desktop app. Spotify keeps doing the playing, a
 ## Getting it running
 
 1. Download `Lumen.exe` and put it somewhere you can write to, such as a folder in Documents.
-2. Double-click it. Windows will probably say it "protected your PC", because the file is not code-signed. Choose **More info**, then **Run anyway**. Starting takes about four seconds, because the single file unpacks itself each time.
+2. Double-click it. Windows will probably say it "protected your PC", because the file is not code-signed. Choose **More info**, then **Run anyway**. The first start of each version takes a few seconds while it unpacks into `%LOCALAPPDATA%\Lumen`; after that it opens straight away.
 3. Play something in Spotify.
 
 That is enough to follow what is playing and control it, with lyrics, the sound bars and the mini player. For your own artists, playlists, Liked Songs, search and the queue, connect your Spotify account as well.
@@ -94,7 +94,7 @@ The sound bars read your PC's audio output as it plays. Nothing is recorded or s
 - **Saving songs fails after an update.** Press **Disconnect** in Settings and connect again so Spotify can grant the permission.
 - **Anything else.** `%APPDATA%\Lumen\lumen.log` records errors. Please [open an issue](https://github.com/errorloading42-svg/lumen/issues) and include the relevant lines, after removing anything personal.
 
-To remove Lumen, turn off **Run in background at login**, then delete the exe and the `%APPDATA%\Lumen` folder.
+To remove Lumen, turn off **Run in background at login**, then delete the exe and the `Lumen` folders in `%APPDATA%` and `%LOCALAPPDATA%`.
 
 ## Running from source
 
@@ -119,7 +119,7 @@ python -m pip install pyinstaller
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-The result is `dist\Lumen.exe`. The code is in `lumen/`: `services/` talks to Spotify, Windows and the web, `ui/` draws the app, and `overlays/` holds the edge light and tray icon.
+The result is `dist\Lumen.exe`: a small launcher (`packaging/Launcher.cs`) with the app zipped inside it. The code is in `lumen/`: `services/` talks to Spotify, Windows and the web, `ui/` draws the app, and `overlays/` holds the edge light and tray icon.
 
 Pushing a tag such as `v1.0.1` (matching `__version__` in `lumen/__init__.py`) makes GitHub build the exe and publish the release.
 

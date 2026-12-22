@@ -15,6 +15,22 @@ from pathlib import Path
 FLAG = "--apply-update"
 
 
+def program_file() -> Path:
+    """The file the person runs: the single-file launcher if we came from one.
+
+    The app is unpacked elsewhere (see packaging/Launcher.cs). The launcher says where it
+    is in the environment, and leaves a note for when the unpacked app is started directly,
+    from a taskbar pin for instance.
+    """
+    given = os.environ.get("LUMEN_LAUNCHER", "")
+    if not given:
+        try:
+            given = (Path(sys.executable).parent / "launcher.txt").read_text(encoding="utf-8-sig").strip()
+        except OSError:
+            pass
+    return Path(given) if given and Path(given).is_file() else Path(sys.executable)
+
+
 def wait_for_exit(pid: int, seconds: float = 90) -> None:
     if os.name != "nt" or pid <= 0:
         return
@@ -82,7 +98,7 @@ def main(argv: list[str]) -> int:
     wait_for_exit(pid)
     code = 0
     try:
-        swap(Path(sys.executable).resolve(), target)
+        swap(program_file().resolve(), target)
     except OSError:
         code = 1  # the old version is still in place
     if relaunch and target.is_file():

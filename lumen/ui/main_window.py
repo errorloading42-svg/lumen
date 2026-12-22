@@ -22,6 +22,7 @@ from .coverflow import Coverflow
 from .glass import (IconButton, backdrop_art, blurred_art, draw_art, eyebrow, label, paint_glass_panel, round_window,
                     tint)
 from .lyrics_view import LyricsOverlay
+from .intro import Intro
 from .mini_player import MiniPlayer
 from .player_bar import PlayerBar
 from .queue_panel import QueuePanel
@@ -242,6 +243,8 @@ class MainWindow(QWidget):
         self.settings_panel = SettingsPanel(self)
         self._chrome = _Chrome(self)
         self._chrome.set_windowed(self.windowed)
+        self.intro = Intro(self)
+        self._greet = True  # play the opening animation at the next show
         edge, cursor = Qt.Edge, Qt.CursorShape
         self._grips = [_Grip(self, edges, shape) for edges, shape in (
             (edge.LeftEdge, cursor.SizeHorCursor), (edge.RightEdge, cursor.SizeHorCursor),
@@ -1019,6 +1022,13 @@ class MainWindow(QWidget):
             self.update()
         super().changeEvent(event)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        # Opening, or coming back from the tray; not restoring from the taskbar.
+        if self._greet and not event.spontaneous():
+            self._greet = False
+            self.intro.play(QColor(*self._palette.accent))
+
     def mousePressEvent(self, event):
         # Empty space is the title bar.
         if self.windowed and event.button() == Qt.MouseButton.LeftButton:
@@ -1060,6 +1070,8 @@ class MainWindow(QWidget):
             self._chrome.raise_()
             for grip in self._grips:
                 grip.raise_()
+        if self.intro.isVisible():
+            self.intro.raise_()
 
     def show_mini(self):
         """Swap the window for the small always-on-top player."""
@@ -1088,6 +1100,7 @@ class MainWindow(QWidget):
     def hide_to_tray(self):
         self.remember_geometry()
         self.hide()
+        self._greet = True
         self.hideRequested.emit()
 
     def show_window(self):
@@ -1096,6 +1109,7 @@ class MainWindow(QWidget):
     def toggle_visible(self):
         if self.mini is not None and self.mini.isVisible():
             self.mini.hide()  # to the tray
+            self._greet = True
             return
         if self.isVisible() and not self.isMinimized():
             self.hide_to_tray()
@@ -1286,6 +1300,7 @@ class MainWindow(QWidget):
         top = max(dm, 58) if self.windowed else dm  # leave the window buttons clear
         self.settings_panel.setGeometry(w-dw-dm, top, dw, max(80, h-top-dm))
         self._chrome.move(w-pad-self._chrome.width(), max(12, int(h*.023)))
+        self.intro.setGeometry(self.rect())
         self._place_grips()
 
     def resizeEvent(self, event):

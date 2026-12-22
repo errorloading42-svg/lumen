@@ -93,10 +93,10 @@ def download(info: dict, folder: Path) -> Path:
 
 
 def installed_program() -> Path | None:
-    """The packaged ``Lumen.exe`` we are running, if we are able to replace it."""
+    """The ``Lumen.exe`` this person runs, if we are able to replace it."""
     if not getattr(sys, "frozen", False):
         return None
-    program = Path(sys.executable).resolve()
+    program = update_apply.program_file().resolve()
     probe = program.parent / ".lumen-write-test"
     try:
         probe.write_bytes(b"")

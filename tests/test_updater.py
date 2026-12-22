@@ -139,3 +139,16 @@ def test_running_from_source_only_announces_a_new_version(monkeypatch, tmp_path)
     assert seen[-1] == ("available", "9.0.0") and checker.staged is None
     bus.updateRequested.disconnect(checker._requested)
 
+
+
+def test_the_file_people_run_is_the_launcher_when_there_is_one(tmp_path, monkeypatch):
+    launcher = _program(tmp_path / "Downloads", "launcher")
+    monkeypatch.setattr(update_apply.sys, "executable", str(tmp_path / "app" / "Lumen.exe"))
+    (tmp_path / "app").mkdir()
+    monkeypatch.delenv("LUMEN_LAUNCHER", raising=False)
+    assert update_apply.program_file() == tmp_path / "app" / "Lumen.exe"
+    (tmp_path / "app" / "launcher.txt").write_text(str(launcher), encoding="utf-8-sig")
+    assert update_apply.program_file() == launcher  # started from a taskbar pin
+    monkeypatch.setenv("LUMEN_LAUNCHER", str(launcher))
+    (tmp_path / "app" / "launcher.txt").unlink()
+    assert update_apply.program_file() == launcher

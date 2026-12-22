@@ -4,6 +4,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from lumen.update_apply import program_file
+
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "Lumen"
 
@@ -11,7 +13,7 @@ RUN_NAME = "Lumen"
 def run_command() -> str:
     """Command Windows should run at login: packaged exe or pythonw + run.py."""
     if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --hidden'
+        return f'"{program_file()}" --hidden'
     root = Path(__file__).resolve().parents[1]
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     exe = pythonw if pythonw.exists() else Path(sys.executable)

@@ -27,15 +27,19 @@ Push-Location $root
 try {
     # PyInstaller logs to stderr, so success is judged by the exit code alone.
     $ErrorActionPreference = 'Continue'
-    python -m PyInstaller --noconfirm --clean packaging/lumen.spec
+    python -m PyInstaller --noconfirm --clean --distpath build/app packaging/lumen.spec
     $code = $LASTEXITCODE
+    if ($code -eq 0) {
+        python packaging/make_launcher.py
+        $code = $LASTEXITCODE
+    }
 }
 finally {
     Pop-Location
 }
 
 if ($code -ne 0) {
-    Write-Host "PyInstaller failed with exit code $code."
+    Write-Host "The build failed with exit code $code."
     exit $code
 }
 

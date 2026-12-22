@@ -171,3 +171,16 @@ def test_closing_spotify_asks_first_and_ends_it_only_if_it_stays(monkeypatch):
     monkeypatch.setattr(launcher, "_end_process", lambda pid: (ended.append(pid), alive.clear(), alive.append(False)))
     assert launcher.close_spotify(patience=.2)
     assert ended == [11, 12]
+
+
+def test_opening_animation_plays_on_open_and_from_the_tray(window):
+    window.hide_to_tray()
+    window.show_window()
+    assert window.intro.isVisible() and window.intro.geometry() == window.rect()
+    window.intro.skip()
+    window.showMinimized()
+    window.show_window()
+    assert not window.intro.isVisible()  # coming back from the taskbar is not opening
+    window.show_mini()
+    window.leave_mini()
+    assert not window.intro.isVisible()

@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller single-file, windowed build of Lumen: dist/Lumen.exe
+# PyInstaller windowed build of the app itself, into build/app/Lumen.
+# make_launcher.py then wraps that folder in the single Lumen.exe people download.
 import sys
 from pathlib import Path
 
@@ -56,9 +57,8 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="Lumen",
     icon=str(ROOT / "assets" / "lumen.ico"),
     console=False,
@@ -66,3 +66,5 @@ exe = EXE(
     strip=False,
     upx=False,
 )
+
+coll = COLLECT(exe, a.binaries, a.datas, name="Lumen", strip=False, upx=False)
