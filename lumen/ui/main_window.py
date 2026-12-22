@@ -24,6 +24,7 @@ from .glass import (IconButton, backdrop_art, blurred_art, draw_art, eyebrow, la
 from .lyrics_view import LyricsOverlay
 from .intro import Intro
 from .mini_player import MiniPlayer
+from .native import native_corners, round_native
 from .player_bar import PlayerBar
 from .queue_panel import QueuePanel
 from .search_overlay import SearchOverlay
@@ -165,7 +166,7 @@ class MainWindow(QWidget):
         windowed = not config.get_settings().get("fullscreen", True)
         super().__init__(parent, self._flags(windowed))
         self.windowed = windowed
-        self._set_see_through(windowed)  # needed for smooth rounded corners
+        self._set_see_through(windowed)  # Windows 10 only: its rounded corners need it
         self._press = None
         self._closing = False
         ensure_canvas_fonts()
@@ -956,13 +957,16 @@ class MainWindow(QWidget):
         return flags | Qt.WindowType.WindowMaximizeButtonHint if windowed else flags
 
     def _set_see_through(self, windowed):
-        # Only a window needs transparent corners; full screen stays opaque, which is faster.
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, windowed)
-        if not windowed:
+        # Windows 11 rounds an ordinary window itself (see native.py). Older Windows needs a
+        # see-through one; full screen never does.
+        see_through = windowed and not native_corners()
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, see_through)
+        if not see_through:
             self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, False)
 
     def corner_radius(self):
-        return _RADIUS if self.windowed and not self.isMaximized() else 0
+        """The corners we cut ourselves; none when Windows does the rounding."""
+        return _RADIUS if self.windowed and not self.isMaximized() and not native_corners() else 0
 
     def _place(self, screen):
         """Fill the screen, or sit where the window was last left."""
@@ -1024,6 +1028,8 @@ class MainWindow(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if native_corners():
+            round_native(self, self.windowed)  # again for each new native window
         # Opening, or coming back from the tray; not restoring from the taskbar.
         if self._greet and not event.spontaneous():
             self._greet = False
